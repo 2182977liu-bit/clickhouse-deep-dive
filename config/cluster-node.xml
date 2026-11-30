@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<!-- 集群节点通用配置：2 分片 × 2 副本
+     分片 1 = ch01(副本a) + ch02(副本b)
+     分片 2 = ch03(副本a) + ch04(副本b)
+     macros 用环境变量注入不了的部分，这里统一用 from_env -->
+<clickhouse>
+    <remote_servers>
+        <lab_cluster>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica>
+                    <host>ch01</host>
+                    <port>9000</port>
+                    <user>lab</user>
+                    <password>lab123</password>
+                </replica>
+                <replica>
+                    <host>ch02</host>
+                    <port>9000</port>
+                    <user>lab</user>
+                    <password>lab123</password>
+                </replica>
+            </shard>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica>
+                    <host>ch03</host>
+                    <port>9000</port>
+                    <user>lab</user>
+                    <password>lab123</password>
+                </replica>
+                <replica>
+                    <host>ch04</host>
+                    <port>9000</port>
+                    <user>lab</user>
+                    <password>lab123</password>
+                </replica>
+            </shard>
+        </lab_cluster>
+    </remote_servers>
+
+    <zookeeper>
+        <node>
+            <host>keeper</host>
+            <port>9181</port>
+        </node>
+    </zookeeper>
+
+    <!-- 每个节点用主机名区分 shard/replica：
+         ch01/ch03 -> shard 1/2 replica a；ch02/ch04 -> replica b
+         通过容器的 HOSTNAME 环境变量在 macros 里展开 -->
+    <macros>
+        <cluster>lab_cluster</cluster>
+        <shard from_env="CH_SHARD"/>
+        <replica from_env="HOSTNAME"/>
+    </macros>
+
+    <listen_host>0.0.0.0</listen_host>
+</clickhouse>

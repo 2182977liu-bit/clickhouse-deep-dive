@@ -1,0 +1,119 @@
+# ClickHouse 学习环境
+# 单机：docker compose up -d
+# 集群：docker compose --profile cluster up -d   （2 分片 × 2 副本 + 1 Keeper）
+
+services:
+  # ---------- 单机（默认启动） ----------
+  ch:
+    image: clickhouse/clickhouse-server:26.11
+    container_name: ch-single
+    ports:
+      - "8123:8123"   # HTTP
+      - "9000:9000"   # Native TCP
+    environment:
+      CLICKHOUSE_DB: lab
+      CLICKHOUSE_USER: lab
+      CLICKHOUSE_PASSWORD: lab123
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ch_data:/var/lib/clickhouse
+      - ./config/single-users.xml:/etc/clickhouse-server/users.d/lab.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # ---------- 集群（--profile cluster） ----------
+  keeper:
+    image: clickhouse/clickhouse-keeper:26.11
+    container_name: ch-keeper
+    profiles: ["cluster"]
+    volumes:
+      - ./config/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - keeper_data:/var/lib/clickhouse-keeper
+    healthcheck:
+      test: ["CMD-SHELL", "echo ruok | nc localhost 9181 | grep -q imok"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  ch01:
+    image: clickhouse/clickhouse-server:26.11
+    container_name: ch01
+    profiles: ["cluster"]
+    depends_on:
+      keeper: { condition: service_healthy }
+    environment:
+      CH_SHARD: "1"
+      CLICKHOUSE_USER: lab
+      CLICKHOUSE_PASSWORD: lab123
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ./config/cluster-node.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ch01_data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+
+  ch02:
+    image: clickhouse/clickhouse-server:26.11
+    container_name: ch02
+    profiles: ["cluster"]
+    depends_on:
+      keeper: { condition: service_healthy }
+    environment:
+      CH_SHARD: "1"
+      CLICKHOUSE_USER: lab
+      CLICKHOUSE_PASSWORD: lab123
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ./config/cluster-node.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ch02_data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+
+  ch03:
+    image: clickhouse/clickhouse-server:26.11
+    container_name: ch03
+    profiles: ["cluster"]
+    depends_on:
+      keeper: { condition: service_healthy }
+    environment:
+      CH_SHARD: "2"
+      CLICKHOUSE_USER: lab
+      CLICKHOUSE_PASSWORD: lab123
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ./config/cluster-node.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ch03_data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+
+  ch04:
+    image: clickhouse/clickhouse-server:26.11
+    container_name: ch04
+    profiles: ["cluster"]
+    depends_on:
+      keeper: { condition: service_healthy }
+    environment:
+      CH_SHARD: "2"
+      CLICKHOUSE_USER: lab
+      CLICKHOUSE_PASSWORD: lab123
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports:
+      - "8124:8123"   # 集群入口（Distributed 表建在这里）
+    volumes:
+      - ./config/cluster-node.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ch04_data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+
+volumes:
+  ch_data:
+  keeper_data:
+  ch01_data:
+  ch02_data:
+  ch03_data:
+  ch04_data:

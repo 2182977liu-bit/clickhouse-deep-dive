@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- 单机实验用：放开一些观察内核所需的能力 -->
+<clickhouse>
+    <profiles>
+        <default>
+            <!-- 允许实验特性（文本索引等按文档需要开启） -->
+            <allow_experimental_analyzer>1</allow_experimental_analyzer>
+            <!-- 查询日志默认开启，方便做实验观察 system.query_log -->
+            <log_queries>1</log_queries>
+            <!-- 实验环境内存上限，防止把宿主机打满 -->
+            <max_memory_usage>4000000000</max_memory_usage>
+        </default>
+    </profiles>
+</clickhouse>
